@@ -45,6 +45,9 @@ jobs:
         env:
           CI: true
 
+      - name: Type-check application and tests
+        run: npm run typecheck
+
       - name: TypeScript compilation
         run: npm run build
 

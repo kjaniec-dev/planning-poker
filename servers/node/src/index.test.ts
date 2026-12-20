@@ -1,4 +1,5 @@
 import { createServer, type Server as HTTPServer } from "node:http";
+import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import { WebSocket } from "ws";
 import { getOrCreateRoom, initWebSocketServer, shutdown } from "./index";
 
