@@ -10,6 +10,15 @@ RUN npm ci
 RUN npm --prefix servers/node ci
 
 
+# Install a separate runtime closure for the custom embedded server.
+FROM node:26.15.1-trixie-slim@sha256:a74d637856659a6f5bb7e8e815a0c9c0be1901711ae0d0279c1e8a53e8d0c27e AS embedded-deps
+WORKDIR /app
+
+COPY package.json package-lock.json ./
+COPY servers/node/package.json servers/node/package-lock.json ./servers/node/
+RUN npm ci --omit=dev && npm --prefix servers/node ci --omit=dev
+
+
 # Stage 2: Builder (Standalone mode for external)
 FROM node:26.15.1-trixie-slim@sha256:a74d637856659a6f5bb7e8e815a0c9c0be1901711ae0d0279c1e8a53e8d0c27e AS builder-standalone
 WORKDIR /app
@@ -75,8 +84,8 @@ FROM gcr.io/distroless/nodejs26-debian13:nonroot@sha256:1999add58ac3e8267655ac28
 
 WORKDIR /app
 
-# Copy full node_modules (needed for custom server without standalone)
-COPY --from=deps --chown=nonroot:nonroot /app/node_modules ./node_modules
+# Copy production dependencies for the custom server.
+COPY --from=embedded-deps --chown=nonroot:nonroot /app/node_modules ./node_modules
 
 # Copy Next.js build output
 COPY --from=builder-embedded --chown=nonroot:nonroot /app/.next ./.next
@@ -84,7 +93,7 @@ COPY --from=builder-embedded --chown=nonroot:nonroot /app/public ./public
 
 # Copy Node WebSocket server
 COPY --from=builder-embedded --chown=nonroot:nonroot /app/servers/node/dist ./servers/node/dist
-COPY --from=deps --chown=nonroot:nonroot /app/servers/node/node_modules ./servers/node/node_modules
+COPY --from=embedded-deps --chown=nonroot:nonroot /app/servers/node/node_modules ./servers/node/node_modules
 COPY --chown=nonroot:nonroot servers/node/package.json ./servers/node/
 
 # Copy application files
