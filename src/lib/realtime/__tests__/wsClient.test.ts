@@ -285,20 +285,27 @@ describe("wsClient", () => {
   });
 
   describe("connection errors and recovery", () => {
-    it("should handle connection refused errors", (done) => {
-      jest.resetModules();
-      const { connectIfNeeded } = getWsClient();
+    it("should handle connection refused errors", async () => {
+      jest.useFakeTimers();
+      const originalUrl = process.env.NEXT_PUBLIC_REALTIME_URL;
       const consoleSpy = jest.spyOn(console, "error").mockImplementation();
+      try {
+        // The shared fixture is listening on 3000; use a different URL.
+        process.env.NEXT_PUBLIC_REALTIME_URL = "http://localhost:3002";
+        const { connectIfNeeded } = getWsClient();
+        connectIfNeeded();
 
-      // Don't start a mock server - connection will be refused
-      connectIfNeeded();
-
-      setTimeout(() => {
-        // Should log error but not crash
-        expect(consoleSpy).toHaveBeenCalled();
+        await jest.advanceTimersByTimeAsync(100);
+        expect(consoleSpy).toHaveBeenCalledWith(
+          expect.stringContaining("[wsClient] WebSocket error"),
+          expect.anything(),
+        );
+      } finally {
+        process.env.NEXT_PUBLIC_REALTIME_URL = originalUrl;
         consoleSpy.mockRestore();
-        done();
-      }, 500);
+        jest.clearAllTimers();
+        jest.useRealTimers();
+      }
     });
 
     it("should attempt reconnection on disconnect", (done) => {

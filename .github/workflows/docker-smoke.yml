@@ -1,0 +1,77 @@
+name: Docker Compose smoke
+
+on:
+  pull_request:
+    paths:
+      - 'Dockerfile'
+      - '.dockerignore'
+      - 'docker-compose*.yml'
+      - 'next-server.js'
+      - 'next.config.ts'
+      - 'src/**'
+      - 'public/**'
+      - 'package*.json'
+      - 'servers/**'
+      - '.github/workflows/docker-smoke.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  compose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        profile: [embedded, external, external-go]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - name: Validate Compose files
+        run: |
+          docker compose --profile '*' config --quiet
+          docker compose -f docker-compose.distributed.yml config --quiet
+      - name: Build and start services
+        run: docker compose --profile "${{ matrix.profile }}" up --build -d
+      - name: Probe HTTP and WebSocket
+        env:
+          PROFILE: ${{ matrix.profile }}
+        run: |
+          curl --retry 30 --retry-connrefused --retry-delay 2 --max-time 5 --fail --silent --show-error http://localhost:3000/ >/dev/null
+          node --input-type=module <<'JS'
+          const port = process.env.PROFILE === "embedded" ? 3000 : 3001;
+          const url = `ws://localhost:${port}/api/ws`;
+          for (let attempt = 0; ; attempt++) {
+            try {
+              await new Promise((resolve, reject) => {
+                const ws = new WebSocket(url);
+                const deadline = setTimeout(() => {
+                  ws.close();
+                  reject(new Error("WebSocket handshake timeout"));
+                }, 3000);
+                ws.addEventListener("open", () => {
+                  clearTimeout(deadline);
+                  ws.close();
+                  resolve();
+                }, { once: true });
+                ws.addEventListener("error", () => {
+                  clearTimeout(deadline);
+                  reject(new Error("WebSocket handshake failed"));
+                }, { once: true });
+              });
+              break;
+            } catch (error) {
+              if (attempt === 14) throw error;
+              await new Promise(resolve => setTimeout(resolve, 2000));
+            }
+          }
+          JS
+      - name: Service logs
+        if: failure()
+        run: docker compose --profile "${{ matrix.profile }}" logs --no-color
+      - name: Stop services
+        if: always()
+        run: docker compose --profile "${{ matrix.profile }}" down --volumes

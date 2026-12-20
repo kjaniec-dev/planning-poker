@@ -1,8 +1,8 @@
 # Stage 1: Dependencies
-FROM node:24-alpine AS deps
+FROM node:26.15.1-trixie-slim@sha256:a74d637856659a6f5bb7e8e815a0c9c0be1901711ae0d0279c1e8a53e8d0c27e AS deps
 WORKDIR /app
 
-# Install only production dependencies for smaller image
+# Install build dependencies for both Next.js modes.
 COPY package.json package-lock.json* ./
 COPY servers/node/package.json servers/node/package-lock.json* ./servers/node/
 
@@ -11,7 +11,7 @@ RUN npm --prefix servers/node ci
 
 
 # Stage 2: Builder (Standalone mode for external)
-FROM node:24-alpine AS builder-standalone
+FROM node:26.15.1-trixie-slim@sha256:a74d637856659a6f5bb7e8e815a0c9c0be1901711ae0d0279c1e8a53e8d0c27e AS builder-standalone
 WORKDIR /app
 
 ARG NEXT_PUBLIC_REALTIME_URL
@@ -27,7 +27,7 @@ RUN npm run build
 
 
 # Stage 3: Builder (Non-standalone for embedded)
-FROM node:24-alpine AS builder-embedded
+FROM node:26.15.1-trixie-slim@sha256:a74d637856659a6f5bb7e8e815a0c9c0be1901711ae0d0279c1e8a53e8d0c27e AS builder-embedded
 WORKDIR /app
 
 ARG NEXT_PUBLIC_REALTIME_URL
@@ -46,7 +46,7 @@ RUN npm run build
 
 
 # Stage 4: Production (Standalone mode - for external)
-FROM gcr.io/distroless/nodejs24-debian13:nonroot AS production-standalone
+FROM gcr.io/distroless/nodejs26-debian13:nonroot@sha256:1999add58ac3e8267655ac284abb7a518edd4bc39c2d41fa77beb50844421661 AS production-standalone
 
 WORKDIR /app
 
@@ -54,7 +54,7 @@ WORKDIR /app
 COPY --from=builder-standalone --chown=nonroot:nonroot /app/.next/standalone ./
 
 # Copy static assets and public folder
-COPY --from=builder-standalone --chown=nonroot:nonroot /app/.next ./.next
+COPY --from=builder-standalone --chown=nonroot:nonroot /app/.next/static ./.next/static
 COPY --from=builder-standalone --chown=nonroot:nonroot /app/public ./public
 
 # Set environment variables
@@ -71,7 +71,7 @@ CMD ["server.js"]
 
 
 # Stage 5: Production (Non-standalone - for embedded mode with custom server)
-FROM gcr.io/distroless/nodejs24-debian13:nonroot AS production-embedded
+FROM gcr.io/distroless/nodejs26-debian13:nonroot@sha256:1999add58ac3e8267655ac284abb7a518edd4bc39c2d41fa77beb50844421661 AS production-embedded
 
 WORKDIR /app
 

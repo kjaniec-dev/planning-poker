@@ -32,7 +32,7 @@ This document provides comprehensive guidance for AI assistants working with the
 - Comprehensive test coverage (38+ tests)
 
 ### Tech Stack at a Glance
-- **Frontend**: Next.js 16 (App Router), React 19, TypeScript 5.9, Tailwind v4, shadcn/ui
+- **Frontend**: Next.js 16 (App Router), React 19, TypeScript 6, Tailwind v4, shadcn/ui
 - **Backend**: WebSocket servers in Node.js (`ws` library) and Go (`gorilla/websocket`)
 - **State**: Real-time sync via WebSocket, local React state for UI
 - **Styling**: Tailwind CSS v4, CSS variables for theming, Radix UI primitives
