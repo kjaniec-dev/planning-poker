@@ -40,10 +40,10 @@ jobs:
         env:
           PROFILE: ${{ matrix.profile }}
         run: |
-          curl --retry 30 --retry-connrefused --retry-delay 2 --max-time 5 --fail --silent --show-error http://localhost:3000/ >/dev/null
+          curl --retry 30 --retry-all-errors --retry-max-time 65 --retry-delay 2 --max-time 5 --fail --silent --show-error http://127.0.0.1:3000/ >/dev/null
           node --input-type=module <<'JS'
           const port = process.env.PROFILE === "embedded" ? 3000 : 3001;
-          const url = `ws://localhost:${port}/api/ws`;
+          const url = `ws://127.0.0.1:${port}/api/ws`;
           for (let attempt = 0; ; attempt++) {
             try {
               await new Promise((resolve, reject) => {
