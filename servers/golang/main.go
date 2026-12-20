@@ -74,20 +74,28 @@ type ExtendedWebSocket struct {
 	ID      string
 	RoomID  string
 	IsAlive atomic.Bool
+	writeMu sync.Mutex
+}
+
+// Gorilla permits concurrent reads and writes, but only one data writer at a time.
+func (ws *ExtendedWebSocket) WriteJSON(v any) error {
+	ws.writeMu.Lock()
+	defer ws.writeMu.Unlock()
+	return ws.Conn.WriteJSON(v)
 }
 
 type Server struct {
-	rooms       map[string]*RoomState
-	roomsMu     sync.RWMutex
-	redisPub    *redis.Client
-	redisSub    *redis.Client
-	clients     map[string]*ExtendedWebSocket
-	clientsMu   sync.RWMutex
-	upgrader    websocket.Upgrader
-	ctx         context.Context
-	cancel      context.CancelFunc
-	heartbeat   *time.Ticker
-	replicaID   string // Unique ID for this replica instance
+	rooms     map[string]*RoomState
+	roomsMu   sync.RWMutex
+	redisPub  *redis.Client
+	redisSub  *redis.Client
+	clients   map[string]*ExtendedWebSocket
+	clientsMu sync.RWMutex
+	upgrader  websocket.Upgrader
+	ctx       context.Context
+	cancel    context.CancelFunc
+	heartbeat *time.Ticker
+	replicaID string // Unique ID for this replica instance
 }
 
 func NewServer() *Server {
@@ -228,7 +236,6 @@ func (s *Server) loadRoomState(roomID string) *RoomState {
 
 	return &room
 }
-
 
 func (s *Server) sendToClient(ws *ExtendedWebSocket, msgType string, data interface{}) {
 	message := WebSocketMessage{
@@ -404,7 +411,7 @@ func (s *Server) startHeartbeat() {
 						client.Close()
 					} else {
 						client.IsAlive.Store(false)
-						client.WriteMessage(websocket.PingMessage, []byte{})
+						client.WriteControl(websocket.PingMessage, nil, time.Now().Add(5*time.Second))
 					}
 				}
 				s.clientsMu.Unlock()
@@ -544,7 +551,7 @@ func (s *Server) handleJoinRoom(ws *ExtendedWebSocket, data map[string]interface
 		// This helps remove "ghosts" from other rooms
 		s.publishToRedis(roomID, "participant-moved", map[string]string{
 			"participantId": participantId,
-			"newRoomId":      roomID,
+			"newRoomId":     roomID,
 		}, ws.ID)
 
 		for id, participant := range room.Participants {
@@ -588,13 +595,13 @@ func (s *Server) handleJoinRoom(ws *ExtendedWebSocket, data map[string]interface
 	} else if existingParticipant != nil && oldID != ws.ID {
 		// Existing participant found but with a different connection ID
 		// (Either reconnection or same user in different tab/browser)
-		
-		// If the old connection is still active on THIS instance, we should probably 
+
+		// If the old connection is still active on THIS instance, we should probably
 		// close it or at least handle the takeover.
 		s.clientsMu.RLock()
 		oldClient, isLocal := s.clients[oldID]
 		s.clientsMu.RUnlock()
-		
+
 		if isLocal && oldClient != nil {
 			log.Printf("🔌 Closing old local connection %s for participant %s", oldID, name)
 			oldClient.Close()
@@ -602,10 +609,10 @@ func (s *Server) handleJoinRoom(ws *ExtendedWebSocket, data map[string]interface
 		}
 
 		log.Printf("🔄 Updating participant %s to new connection %s", name, ws.ID)
-		
+
 		// Remove old entry if it exists
 		delete(room.Participants, oldID)
-		
+
 		// Create new entry with same data but new ID
 		room.Participants[ws.ID] = &Participant{
 			ID:            ws.ID,
@@ -1142,7 +1149,7 @@ func (s *Server) handleGlobalParticipantMoved(participantId string, newRoomID st
 				log.Printf("🧹 Global cleanup: Removing participant %s from room %s (moved to %s)", id, room.ID, newRoomID)
 				delete(room.Participants, id)
 				removed = true
-				
+
 				// If this connection was local to THIS instance, we should close it
 				s.clientsMu.RLock()
 				client, isLocal := s.clients[id]

@@ -6,11 +6,13 @@
 
 # Dependencies
 node_modules
+**/node_modules
 .pnpm-store
 
 # Build artifacts
 .next/
 dist
+**/dist
 build
 out
 coverage

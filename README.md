@@ -15,7 +15,7 @@ A real-time collaborative estimation tool for agile teams. Built with Next.js 16
 
 ## Tech Stack
 
-- **Frontend**: Next.js 16 (App Router), React 19, TypeScript 5.9, Tailwind CSS v4, shadcn/ui
+- **Frontend**: Next.js 16 (App Router), React 19, TypeScript 6, Tailwind CSS v4, shadcn/ui
 - **Backend**: WebSocket servers in Node.js (`ws` library) and Go (`gorilla/websocket`)
 - **State Management**: Real-time sync via WebSocket, local React state
 - **Styling**: Tailwind CSS v4 with Radix UI primitives
@@ -26,9 +26,9 @@ A real-time collaborative estimation tool for agile teams. Built with Next.js 16
 
 ### Prerequisites
 
-- Node.js 20+ (see `.nvmrc`)
+- Node.js 26 (exact version in `.nvmrc`)
 - Docker & Docker Compose v2 (for containerized deployment)
-- Go 1.24+ (for Go server development)
+- Go 1.27.5 (see `servers/golang/go.mod`)
 
 ### Development
 
@@ -450,3 +450,10 @@ This project is licensed under the MIT License - see the [LICENSE](./LICENSE) fi
 ## Support
 
 For issues and questions, please open an issue on GitHub.
+
+### Container verification
+
+Pull requests that change container inputs run a non-publishing Compose smoke
+test for all three profiles. It checks the HTTP page and WebSocket upgrade
+using the non-root runtime images. The Cloudflare Tunnel profile is optional;
+set `CLOUDFLARE_TUNNEL_TOKEN` before starting that profile.

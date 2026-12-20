@@ -5,6 +5,11 @@ on:
     branches: [main, master]
     paths:
       - 'src/**'
+      - '.nvmrc'
+      - 'Dockerfile'
+      - '.dockerignore'
+      - 'servers/node/**'
+      - 'next-server.js'
       - 'public/**'
       - 'package.json'
       - 'package-lock.json'
@@ -19,6 +24,11 @@ on:
     branches: [main, master]
     paths:
       - 'src/**'
+      - '.nvmrc'
+      - 'Dockerfile'
+      - '.dockerignore'
+      - 'servers/node/**'
+      - 'next-server.js'
       - 'public/**'
       - 'package.json'
       - 'package-lock.json'

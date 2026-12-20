@@ -2,7 +2,7 @@ services:
   redis:
     image: redis:8-alpine
     ports:
-      - "6379:6379"
+      - "127.0.0.1:6379:6379"
     command: redis-server --protected-mode yes --maxmemory 256mb --maxmemory-policy allkeys-lru
     read_only: true
     tmpfs:
